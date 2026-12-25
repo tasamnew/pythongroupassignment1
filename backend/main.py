@@ -10,34 +10,48 @@ try:
 except ImportError:
     pass
 
-from api_routes import create_api
+from api import create_api
 from database import Database
-from services import StudentService
+from service import StudentService
+
+
+def _parse_origins(raw_value: str):
+    cleaned = raw_value.strip().strip('"').strip("'")
+    if not cleaned or cleaned == "*":
+        return "*"
+    origins = [
+        origin.strip().strip('"').strip("'").rstrip("/")
+        for origin in cleaned.split(",")
+        if origin.strip()
+    ]
+    return origins or "*"
 
 
 def create_app():
     app = Flask(__name__)
 
-    raw_origins = os.getenv("FRONTEND_ORIGIN", "*").strip()
-    if raw_origins == "*":
-        origins = "*"
-    else:
-        origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    origins = _parse_origins(os.getenv("FRONTEND_ORIGIN", "*"))
     CORS(app, origins=origins)
 
     database_path = os.getenv(
         "SQLITE_PATH",
         str(Path(__file__).parent / "students.db"),
     )
-    database_url = os.getenv("DATABASE_URL", "")
+    database_url = os.getenv("DATABASE_URL", "").strip().strip('"').strip("'")
 
     database = Database(path=database_path, database_url=database_url)
+    if not database.is_postgres:
+        app.logger.warning(
+            "DATABASE_URL is not set to a Postgres URI; falling back to SQLite at %s",
+            database.path,
+        )
+
     service = StudentService(database)
 
     role_keys = {
-        "student": os.getenv("STUDENT_REGISTRATION_KEY", ""),
-        "registrar": os.getenv("REGISTRAR_KEY", ""),
-        "teacher": os.getenv("TEACHER_KEY", ""),
+        "student": os.getenv("STUDENT_REGISTRATION_KEY", "").strip(),
+        "registrar": os.getenv("REGISTRAR_KEY", "").strip(),
+        "teacher": os.getenv("TEACHER_KEY", "").strip(),
     }
 
     api = create_api(service, role_keys)
