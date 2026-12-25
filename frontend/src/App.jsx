@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 
-const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api'
+const API = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api').replace(/\/+$/, '')
 
 const groupMembers = [
   { name: 'Samrawit Birhanu', id: 'TTBR/0204/18' },
@@ -50,21 +50,27 @@ function App() {
         headers.Authorization = `Bearer ${token}`
       }
 
-      const response = await fetch(API + path, {
+      const response = await fetch(`${API}${path}`, {
         method,
         headers,
         body: data === undefined ? undefined : JSON.stringify(data),
       })
 
-      const result = await response.json()
+      const text = await response.text()
+      let result = {}
+      try {
+        result = text ? JSON.parse(text) : {}
+      } catch {
+        throw new Error(`Server returned invalid JSON (HTTP ${response.status}).`)
+      }
 
       if (!response.ok) {
-        throw new Error(result.message || 'Request failed.')
+        throw new Error(result.message || result.error || `Request failed (HTTP ${response.status}).`)
       }
 
       return result
     } catch (error) {
-      setMessage(error.message)
+      setMessage(error.message || 'Failed to reach server.')
       return null
     }
   }
@@ -95,7 +101,7 @@ function App() {
     const data = role === 'student'
       ? {
           role: 'student',
-          student_id: studentId,
+          student_id: studentId.trim(),
           password,
         }
       : {
@@ -103,12 +109,7 @@ function App() {
           key,
         }
 
-    const result = await request(
-      '/auth/login',
-      'POST',
-      data,
-      false
-    )
+    const result = await request('/auth/login', 'POST', data, false)
 
     if (result) {
       setToken(result.token)
@@ -127,16 +128,12 @@ function App() {
 
     const data = {
       ...form,
+      name: form.full_name.trim(),
       registration_key: registrationKey,
       cgpa: Number(form.cgpa),
     }
 
-    const result = await request(
-      '/students/register',
-      'POST',
-      data,
-      false
-    )
+    const result = await request('/students/register', 'POST', data, false)
 
     if (result) {
       setForm(emptyStudent)
@@ -151,17 +148,15 @@ function App() {
   async function createStudent(event) {
     event.preventDefault()
     setBusy(true)
+    setMessage('')
 
     const data = {
       ...form,
+      name: form.full_name.trim(),
       cgpa: Number(form.cgpa),
     }
 
-    const result = await request(
-      '/registrar/students',
-      'POST',
-      data
-    )
+    const result = await request('/registrar/students', 'POST', data)
 
     if (result) {
       setForm(emptyStudent)
@@ -177,7 +172,7 @@ function App() {
     const result = await request('/registrar/students')
 
     if (result) {
-      setStudents(result.students)
+      setStudents(result.students || result.data || [])
     }
   }
 
@@ -187,7 +182,7 @@ function App() {
 
     setForm({
       student_id: student.student_id,
-      full_name: student.full_name,
+      full_name: student.full_name || student.name || '',
       email: student.email,
       program: student.program,
       password: '',
@@ -198,9 +193,11 @@ function App() {
   async function updateStudent(event) {
     event.preventDefault()
     setBusy(true)
+    setMessage('')
 
     const data = {
       full_name: form.full_name,
+      name: form.full_name.trim(),
       email: form.email,
       program: form.program,
     }
@@ -222,13 +219,13 @@ function App() {
   }
 
   // Delete student
-  async function deleteStudent(studentId) {
+  async function deleteStudent(id) {
     if (!window.confirm('Are you sure you want to delete this student?')) {
       return
     }
 
     const result = await request(
-      `/registrar/students/${encodeURIComponent(studentId)}`,
+      `/registrar/students/${encodeURIComponent(id)}`,
       'DELETE'
     )
 
@@ -250,9 +247,10 @@ function App() {
     }
 
     setBusy(true)
+    setMessage('')
 
     const result = await request(
-      `/teacher/students/${encodeURIComponent(studentId)}/cgpa`,
+      `/teacher/students/${encodeURIComponent(studentId.trim())}/cgpa`,
       'PATCH',
       { cgpa: value }
     )
@@ -271,7 +269,7 @@ function App() {
     const result = await request('/student/me')
 
     if (result) {
-      setMyStudent(result.student)
+      setMyStudent(result.student || result.data || null)
     }
   }
 
@@ -387,8 +385,6 @@ function App() {
 
   return (
     <main className="app">
-
-      {/* Website logo and title */}
       <h1>
         <img
           src="/logo.png"
@@ -410,17 +406,9 @@ function App() {
             <h2>Select Your Role</h2>
 
             <div className="role-buttons">
-              <button onClick={() => changeRole('student')}>
-                Student
-              </button>
-
-              <button onClick={() => changeRole('registrar')}>
-                Registrar
-              </button>
-
-              <button onClick={() => changeRole('teacher')}>
-                Teacher
-              </button>
+              <button onClick={() => changeRole('student')}>Student</button>
+              <button onClick={() => changeRole('registrar')}>Registrar</button>
+              <button onClick={() => changeRole('teacher')}>Teacher</button>
             </div>
 
             <h2>{role.charAt(0).toUpperCase() + role.slice(1)} Login</h2>
@@ -482,9 +470,7 @@ function App() {
                     />
                   </label>
 
-                  <button disabled={busy}>
-                    Register as Student
-                  </button>
+                  <button disabled={busy}>Register as Student</button>
                 </form>
               </>
             )}
@@ -514,30 +500,24 @@ function App() {
             <button onClick={logout}>Logout</button>
           </div>
 
-          {/* STUDENT DASHBOARD */}
           {role === 'student' && (
             <section>
               <h3>My Academic Information</h3>
 
-              <button onClick={loadMyInformation}>
-                View My Information
-              </button>
+              <button onClick={loadMyInformation}>View My Information</button>
 
               {myStudent && (
                 <div className="student-card">
                   <p><strong>Student ID:</strong> {myStudent.student_id}</p>
-                  <p><strong>Name:</strong> {myStudent.full_name}</p>
+                  <p><strong>Name:</strong> {myStudent.full_name || myStudent.name}</p>
                   <p><strong>Email:</strong> {myStudent.email}</p>
                   <p><strong>Program:</strong> {myStudent.program}</p>
-                  <p>
-                    <strong>CGPA:</strong> {Number(myStudent.cgpa).toFixed(2)}
-                  </p>
+                  <p><strong>CGPA:</strong> {Number(myStudent.cgpa).toFixed(2)}</p>
                 </div>
               )}
             </section>
           )}
 
-          {/* REGISTRAR DASHBOARD */}
           {role === 'registrar' && (
             <section>
               <h3>{editingId ? 'Edit Student' : 'Register New Student'}</h3>
@@ -566,48 +546,34 @@ function App() {
 
               <h3>Manage Student Records</h3>
 
-              <button onClick={loadStudents}>
-                Load All Students
-              </button>
+              <button onClick={loadStudents}>Load All Students</button>
 
               {students.map(student => (
                 <div className="student-card" key={student.student_id}>
                   <p><strong>ID:</strong> {student.student_id}</p>
-                  <p><strong>Name:</strong> {student.full_name}</p>
+                  <p><strong>Name:</strong> {student.full_name || student.name}</p>
                   <p><strong>Email:</strong> {student.email}</p>
                   <p><strong>Program:</strong> {student.program}</p>
 
-                  <button onClick={() => startEdit(student)}>
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() => deleteStudent(student.student_id)}
-                  >
-                    Delete
-                  </button>
+                  <button onClick={() => startEdit(student)}>Edit</button>
+                  <button onClick={() => deleteStudent(student.student_id)}>Delete</button>
                 </div>
               ))}
             </section>
           )}
 
-          {/* TEACHER DASHBOARD */}
           {role === 'teacher' && (
             <section>
               <h3>Student Records</h3>
 
-              <button onClick={loadStudents}>
-                Load All Students
-              </button>
+              <button onClick={loadStudents}>Load All Students</button>
 
               {students.map(student => (
                 <div className="student-card" key={student.student_id}>
                   <p><strong>ID:</strong> {student.student_id}</p>
-                  <p><strong>Name:</strong> {student.full_name}</p>
+                  <p><strong>Name:</strong> {student.full_name || student.name}</p>
                   <p><strong>Program:</strong> {student.program}</p>
-                  <p>
-                    <strong>CGPA:</strong> {Number(student.cgpa).toFixed(2)}
-                  </p>
+                  <p><strong>CGPA:</strong> {Number(student.cgpa).toFixed(2)}</p>
                 </div>
               ))}
 
@@ -638,18 +604,14 @@ function App() {
                   />
                 </label>
 
-                <button disabled={busy}>
-                  Update CGPA
-                </button>
+                <button disabled={busy}>Update CGPA</button>
               </form>
 
               <hr />
 
               <h3>Export Student Records</h3>
 
-              <button onClick={exportStudents}>
-                Export to TXT File
-              </button>
+              <button onClick={exportStudents}>Export to TXT File</button>
             </section>
           )}
         </>
@@ -660,7 +622,6 @@ function App() {
           {message}
         </p>
       )}
-
     </main>
   )
 }

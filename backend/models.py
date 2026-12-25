@@ -17,6 +17,7 @@ class Student:
         return {
             "student_id": self.student_id,
             "name": self.name,
+            "full_name": self.name,
             "email": self.email,
             "program": self.program,
             "cgpa": float(self.cgpa),

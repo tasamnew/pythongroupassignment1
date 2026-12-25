@@ -232,47 +232,4 @@ def create_api(service, role_keys):
         path = export_students(service.list_students())
         return jsonify({"success": True, "file": path})
 
-    # Backward-compatible direct routes
-    @api.get("/students")
-    def list_students():
-        students = [student.to_dict() for student in service.list_students()]
-        return jsonify({"success": True, "students": students, "data": students})
-
-    @api.post("/students")
-    def create_student():
-        payload = request.get_json(silent=True) or {}
-        student = service.create_student(payload, payload.get("password", ""))
-        student_data = student.to_dict()
-        return jsonify({"success": True, "student": student_data, "data": student_data}), 201
-
-    @api.get("/students/<student_id>")
-    def get_student(student_id):
-        student = service.get_student(student_id)
-        student_data = student.to_dict()
-        return jsonify({"success": True, "student": student_data, "data": student_data})
-
-    @api.put("/students/<student_id>")
-    def update_student(student_id):
-        payload = request.get_json(silent=True) or {}
-        student = service.update_student(student_id, payload)
-        student_data = student.to_dict()
-        return jsonify({"success": True, "student": student_data, "data": student_data})
-
-    @api.patch("/students/<student_id>/cgpa")
-    def update_cgpa(student_id):
-        payload = request.get_json(silent=True) or {}
-        student = service.update_cgpa(student_id, payload.get("cgpa"))
-        student_data = student.to_dict()
-        return jsonify({"success": True, "student": student_data, "data": student_data})
-
-    @api.delete("/students/<student_id>")
-    def delete_student(student_id):
-        service.delete_student(student_id)
-        return jsonify({"success": True, "message": "Student deleted."})
-
-    @api.post("/students/export")
-    def export():
-        path = export_students(service.list_students())
-        return jsonify({"success": True, "file": path})
-
     return api

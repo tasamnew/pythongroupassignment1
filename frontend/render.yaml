@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: student-registration-api
+    env: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: gunicorn --chdir backend main:app --workers 1 --threads 4 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: STUDENT_REGISTRATION_KEY
+        sync: false
+      - key: REGISTRAR_KEY
+        sync: false
+      - key: TEACHER_KEY
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false

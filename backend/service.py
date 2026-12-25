@@ -32,7 +32,7 @@ class StudentService:
             )
         except Exception as error:
             message = str(error).lower()
-            if "unique" in message or "primary key" in message:
+            if "unique" in message or "primary key" in message or "duplicate key" in message:
                 raise DuplicateStudentError(
                     "That student ID or email is already registered."
                 ) from error
@@ -51,7 +51,7 @@ class StudentService:
 
     def list_students(self):
         rows = self.db.fetch_all(
-            "SELECT * FROM students ORDER BY name COLLATE NOCASE"
+            "SELECT * FROM students ORDER BY LOWER(name)"
         )
         return [self._row_to_student(row) for row in rows]
 
@@ -71,7 +71,8 @@ class StudentService:
                 (name, email, program, current.student_id),
             )
         except Exception as error:
-            if "unique" in str(error).lower():
+            message = str(error).lower()
+            if "unique" in message or "duplicate key" in message:
                 raise DuplicateStudentError("That email is already in use.") from error
             raise
         return self.get_student(student_id)

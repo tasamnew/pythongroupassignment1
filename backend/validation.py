@@ -33,8 +33,8 @@ class StudentValidator:
     @staticmethod
     def validate_password(value):
         password = str(value or "")
-        if len(password) < 6:
-            raise InvalidInputError("Password must be at least 6 characters long.")
+        if len(password) < 8:
+            raise InvalidInputError("Password must be at least 8 characters long.")
         return password
 
     @staticmethod

@@ -4,23 +4,34 @@ from pathlib import Path
 from flask import Flask
 from flask_cors import CORS
 
-from api import create_api
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+from api_routes import create_api
 from database import Database
-from service import StudentService
+from services import StudentService
 
 
 def create_app():
     app = Flask(__name__)
 
-    frontend_origin = os.getenv("FRONTEND_ORIGIN", "*")
-    CORS(app, origins=frontend_origin)
+    raw_origins = os.getenv("FRONTEND_ORIGIN", "*").strip()
+    if raw_origins == "*":
+        origins = "*"
+    else:
+        origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    CORS(app, origins=origins)
 
     database_path = os.getenv(
         "SQLITE_PATH",
         str(Path(__file__).parent / "students.db"),
     )
+    database_url = os.getenv("DATABASE_URL", "")
 
-    database = Database(database_path)
+    database = Database(path=database_path, database_url=database_url)
     service = StudentService(database)
 
     role_keys = {
@@ -37,6 +48,7 @@ def create_app():
         return {
             "success": True,
             "message": "Student Registration System API is running.",
+            "database": "postgresql" if database.is_postgres else "sqlite",
         }
 
     return app
@@ -46,4 +58,6 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    port = int(os.getenv("PORT", "5000"))
+    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(host="0.0.0.0", port=port, debug=debug)
