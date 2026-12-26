@@ -34,6 +34,8 @@ function App() {
   const [foundStudent, setFoundStudent] = useState(null)
   const [foundCgpa, setFoundCgpa] = useState('')
 
+  const [exportFormat, setExportFormat] = useState('txt')
+
   const [form, setForm] = useState(emptyStudent)
   const [editingId, setEditingId] = useState(null)
   const [cgpa, setCgpa] = useState('')
@@ -43,7 +45,6 @@ function App() {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // Common API request function
   async function request(path, method = 'GET', data, authenticated = true) {
     try {
       const headers = {
@@ -79,7 +80,6 @@ function App() {
     }
   }
 
-  // Select user role
   function changeRole(nextRole) {
     setRole(nextRole)
     setToken('')
@@ -99,7 +99,6 @@ function App() {
     setMessage('')
   }
 
-  // Login
   async function login(event) {
     event.preventDefault()
     setBusy(true)
@@ -127,7 +126,6 @@ function App() {
     setBusy(false)
   }
 
-  // Student self-registration
   async function registerStudent(event) {
     event.preventDefault()
     setBusy(true)
@@ -151,7 +149,6 @@ function App() {
     setBusy(false)
   }
 
-  // Registrar creates a student
   async function createStudent(event) {
     event.preventDefault()
     setBusy(true)
@@ -174,7 +171,6 @@ function App() {
     setBusy(false)
   }
 
-  // Load all students
   async function loadStudents() {
     const result = await request('/registrar/students')
 
@@ -183,7 +179,6 @@ function App() {
     }
   }
 
-  // Find student by ID (Registrar & Teacher)
   async function findStudentById(event) {
     if (event) event.preventDefault()
     const targetId = lookupId.trim()
@@ -210,7 +205,6 @@ function App() {
     setBusy(false)
   }
 
-  // Teacher updates CGPA directly from Find by ID card
   async function updateFoundCgpa(event) {
     event.preventDefault()
     if (!foundStudent) return
@@ -278,16 +272,10 @@ function App() {
 
             {role === 'registrar' && (
               <>
-                <button
-                  type="button"
-                  onClick={() => startEdit(foundStudent)}
-                >
+                <button type="button" onClick={() => startEdit(foundStudent)}>
                   Edit
                 </button>
-                <button
-                  type="button"
-                  onClick={() => deleteStudent(foundStudent.student_id)}
-                >
+                <button type="button" onClick={() => deleteStudent(foundStudent.student_id)}>
                   Delete
                 </button>
               </>
@@ -318,7 +306,6 @@ function App() {
     )
   }
 
-  // Edit student information
   function startEdit(student) {
     setEditingId(student.student_id)
 
@@ -365,7 +352,6 @@ function App() {
     setBusy(false)
   }
 
-  // Delete student
   async function deleteStudent(id) {
     if (!window.confirm('Are you sure you want to delete this student?')) {
       return
@@ -386,7 +372,6 @@ function App() {
     }
   }
 
-  // Teacher changes CGPA
   async function updateCgpa(event) {
     event.preventDefault()
 
@@ -421,7 +406,6 @@ function App() {
     setBusy(false)
   }
 
-  // Student views personal information
   async function loadMyInformation() {
     const result = await request('/student/me')
 
@@ -430,8 +414,7 @@ function App() {
     }
   }
 
-  // Teacher exports and downloads students_export.txt directly
-  async function exportStudents() {
+  async function exportStudents(format = exportFormat) {
     setBusy(true)
     setMessage('')
 
@@ -441,10 +424,13 @@ function App() {
         headers.Authorization = `Bearer ${token}`
       }
 
-      const response = await fetch(`${API}/teacher/export/download`, {
-        method: 'GET',
-        headers,
-      })
+      const response = await fetch(
+        `${API}/teacher/export/download?format=${encodeURIComponent(format)}`,
+        {
+          method: 'GET',
+          headers,
+        }
+      )
 
       if (!response.ok) {
         const text = await response.text()
@@ -459,7 +445,7 @@ function App() {
 
       const disposition = response.headers.get('Content-Disposition') || ''
       const match = disposition.match(/filename="?([^"]+)"?/i)
-      const filename = match ? match[1] : 'students_export.txt'
+      const filename = match ? match[1] : `students_export.${format}`
 
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
@@ -479,7 +465,6 @@ function App() {
     }
   }
 
-  // Logout
   async function logout() {
     await request('/auth/logout', 'POST')
 
@@ -498,7 +483,6 @@ function App() {
     setEditingId(null)
   }
 
-  // Student form fields
   function studentFields(includeCgpa = true) {
     return (
       <>
@@ -506,9 +490,7 @@ function App() {
           Student ID
           <input
             value={form.student_id}
-            onChange={e =>
-              setForm({ ...form, student_id: e.target.value })
-            }
+            onChange={e => setForm({ ...form, student_id: e.target.value })}
             disabled={editingId !== null}
             required
           />
@@ -518,9 +500,7 @@ function App() {
           Full name
           <input
             value={form.full_name}
-            onChange={e =>
-              setForm({ ...form, full_name: e.target.value })
-            }
+            onChange={e => setForm({ ...form, full_name: e.target.value })}
             required
           />
         </label>
@@ -530,9 +510,7 @@ function App() {
           <input
             type="email"
             value={form.email}
-            onChange={e =>
-              setForm({ ...form, email: e.target.value })
-            }
+            onChange={e => setForm({ ...form, email: e.target.value })}
             required
           />
         </label>
@@ -541,9 +519,7 @@ function App() {
           Program
           <input
             value={form.program}
-            onChange={e =>
-              setForm({ ...form, program: e.target.value })
-            }
+            onChange={e => setForm({ ...form, program: e.target.value })}
             required
           />
         </label>
@@ -555,9 +531,7 @@ function App() {
               type="password"
               minLength="8"
               value={form.password}
-              onChange={e =>
-                setForm({ ...form, password: e.target.value })
-              }
+              onChange={e => setForm({ ...form, password: e.target.value })}
               required
             />
           </label>
@@ -572,9 +546,7 @@ function App() {
               max="4"
               step="0.01"
               value={form.cgpa}
-              onChange={e =>
-                setForm({ ...form, cgpa: e.target.value })
-              }
+              onChange={e => setForm({ ...form, cgpa: e.target.value })}
               required
             />
           </label>
@@ -819,8 +791,21 @@ function App() {
 
               <h3>Export Student Records</h3>
 
-              <button onClick={exportStudents} disabled={busy}>
-                {busy ? 'Exporting...' : 'Export to TXT File'}
+              <label>
+                Format
+                <select
+                  value={exportFormat}
+                  onChange={e => setExportFormat(e.target.value)}
+                  disabled={busy}
+                >
+                  <option value="txt">TXT (.txt)</option>
+                  <option value="csv">CSV (.csv)</option>
+                  <option value="pdf">PDF (.pdf)</option>
+                </select>
+              </label>
+
+              <button onClick={() => exportStudents(exportFormat)} disabled={busy}>
+                {busy ? 'Exporting...' : `Export ${exportFormat.toUpperCase()}`}
               </button>
             </section>
           )}

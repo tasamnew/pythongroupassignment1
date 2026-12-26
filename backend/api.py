@@ -1,4 +1,5 @@
 import hmac
+import io
 import secrets
 from functools import wraps
 from pathlib import Path
@@ -14,7 +15,11 @@ from exceptions import (
     RegistrationError,
     StudentNotFoundError,
 )
-from file_handler import export_students
+from file_handler import (
+    build_students_csv_bytes,
+    build_students_pdf_bytes,
+    export_students,
+)
 
 
 def create_api(service, role_keys):
@@ -51,7 +56,35 @@ def create_api(service, role_keys):
             path = backend_dir / path
         return path.resolve()
 
-    def _send_export_file(students):
+    def _normalize_export_format(raw_fmt):
+        fmt = (raw_fmt or "txt").strip().lower()
+        if fmt not in ("txt", "csv", "pdf"):
+            raise InvalidInputError("Unsupported export format. Use txt, csv, or pdf.")
+        return fmt
+
+    def _send_export_file(students, fmt="txt"):
+        fmt = _normalize_export_format(fmt)
+
+        if fmt == "csv":
+            data = build_students_csv_bytes(students)
+            return send_file(
+                io.BytesIO(data),
+                mimetype="text/csv; charset=utf-8",
+                as_attachment=True,
+                download_name="students_export.csv",
+                max_age=0,
+            )
+
+        if fmt == "pdf":
+            data = build_students_pdf_bytes(students)
+            return send_file(
+                io.BytesIO(data),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="students_export.pdf",
+                max_age=0,
+            )
+
         raw_path = export_students(students)
         resolved = _resolve_export_path(raw_path)
         if not resolved.exists():
@@ -261,21 +294,23 @@ def create_api(service, role_keys):
     @api.post("/teacher/export")
     @require_roles("teacher")
     def export_teacher_students(session):
+        fmt = _normalize_export_format(request.args.get("format", "txt"))
         students = service.list_students()
         download = request.args.get("download", "").strip().lower() in ("1", "true", "yes")
-        if download or request.headers.get("Accept", "").startswith("text/plain"):
-            return _send_export_file(students)
+        if download:
+            return _send_export_file(students, fmt)
 
         path = export_students(students)
         return jsonify({
             "success": True,
             "file": str(path),
-            "download_url": "/api/teacher/export/download",
+            "download_url": f"/api/teacher/export/download?format={fmt}",
         })
 
     @api.get("/teacher/export/download")
     @require_roles("teacher")
     def download_teacher_students_export(session):
-        return _send_export_file(service.list_students())
+        fmt = request.args.get("format", "txt")
+        return _send_export_file(service.list_students(), fmt)
 
     return api
