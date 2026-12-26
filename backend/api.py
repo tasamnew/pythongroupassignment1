@@ -1,8 +1,9 @@
 import hmac
 import secrets
 from functools import wraps
+from pathlib import Path
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file
 
 from exceptions import (
     AuthenticationError,
@@ -19,6 +20,7 @@ from file_handler import export_students
 def create_api(service, role_keys):
     api = Blueprint("api", __name__)
     sessions = {}
+    backend_dir = Path(__file__).resolve().parent
 
     def error_response(message, status_code):
         return jsonify({"success": False, "error": message, "message": message}), status_code
@@ -42,6 +44,25 @@ def create_api(service, role_keys):
                 return fn(session, *args, **kwargs)
             return wrapper
         return decorator
+
+    def _resolve_export_path(raw_path):
+        path = Path(raw_path)
+        if not path.is_absolute():
+            path = backend_dir / path
+        return path.resolve()
+
+    def _send_export_file(students):
+        raw_path = export_students(students)
+        resolved = _resolve_export_path(raw_path)
+        if not resolved.exists():
+            raise FileStorageError(f"Export file not found at {resolved}.")
+        return send_file(
+            resolved,
+            mimetype="text/plain; charset=utf-8",
+            as_attachment=True,
+            download_name="students_export.txt",
+            max_age=0,
+        )
 
     @api.errorhandler(InvalidInputError)
     def handle_invalid_input(error):
@@ -229,7 +250,21 @@ def create_api(service, role_keys):
     @api.post("/teacher/export")
     @require_roles("teacher")
     def export_teacher_students(session):
-        path = export_students(service.list_students())
-        return jsonify({"success": True, "file": path})
+        students = service.list_students()
+        download = request.args.get("download", "").strip().lower() in ("1", "true", "yes")
+        if download or request.headers.get("Accept", "").startswith("text/plain"):
+            return _send_export_file(students)
+
+        path = export_students(students)
+        return jsonify({
+            "success": True,
+            "file": str(path),
+            "download_url": "/api/teacher/export/download",
+        })
+
+    @api.get("/teacher/export/download")
+    @require_roles("teacher")
+    def download_teacher_students_export(session):
+        return _send_export_file(service.list_students())
 
     return api
