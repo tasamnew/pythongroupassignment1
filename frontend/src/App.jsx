@@ -32,6 +32,7 @@ function App() {
 
   const [lookupId, setLookupId] = useState('')
   const [foundStudent, setFoundStudent] = useState(null)
+  const [foundCgpa, setFoundCgpa] = useState('')
 
   const [form, setForm] = useState(emptyStudent)
   const [editingId, setEditingId] = useState(null)
@@ -89,6 +90,7 @@ function App() {
     setPassword('')
     setLookupId('')
     setFoundStudent(null)
+    setFoundCgpa('')
     setForm(emptyStudent)
     setStudents([])
     setMyStudent(null)
@@ -198,9 +200,42 @@ function App() {
     if (result) {
       const student = result.student || result.data || null
       setFoundStudent(student)
+      setFoundCgpa(student ? String(Number(student.cgpa).toFixed(2)) : '')
       setMessage(student ? `Found student ${student.student_id}.` : 'Student not found.')
     } else {
       setFoundStudent(null)
+      setFoundCgpa('')
+    }
+
+    setBusy(false)
+  }
+
+  // Teacher updates CGPA directly from Find by ID card
+  async function updateFoundCgpa(event) {
+    event.preventDefault()
+    if (!foundStudent) return
+
+    const value = Number(foundCgpa)
+    if (foundCgpa === '' || !Number.isFinite(value) || value < 0 || value > 4) {
+      setMessage('CGPA must be between 0.00 and 4.00.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+
+    const result = await request(
+      `/teacher/students/${encodeURIComponent(foundStudent.student_id)}/cgpa`,
+      'PATCH',
+      { cgpa: value }
+    )
+
+    if (result) {
+      const updated = result.student || result.data || { ...foundStudent, cgpa: value }
+      setFoundStudent(updated)
+      setFoundCgpa(String(Number(updated.cgpa).toFixed(2)))
+      setMessage(`CGPA updated successfully for ${updated.student_id}.`)
+      await loadStudents()
     }
 
     setBusy(false)
@@ -225,6 +260,7 @@ function App() {
               onClick={() => {
                 setFoundStudent(null)
                 setLookupId('')
+                setFoundCgpa('')
               }}
             >
               Clear
@@ -239,6 +275,43 @@ function App() {
             <p><strong>Email:</strong> {foundStudent.email}</p>
             <p><strong>Program:</strong> {foundStudent.program}</p>
             <p><strong>CGPA:</strong> {Number(foundStudent.cgpa).toFixed(2)}</p>
+
+            {role === 'registrar' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => startEdit(foundStudent)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteStudent(foundStudent.student_id)}
+                >
+                  Delete
+                </button>
+              </>
+            )}
+
+            {role === 'teacher' && (
+              <form onSubmit={updateFoundCgpa} style={{ marginTop: '10px' }}>
+                <label>
+                  Update CGPA (0.00 - 4.00)
+                  <input
+                    type="number"
+                    min="0"
+                    max="4"
+                    step="0.01"
+                    value={foundCgpa}
+                    onChange={e => setFoundCgpa(e.target.value)}
+                    required
+                  />
+                </label>
+                <button type="submit" disabled={busy}>
+                  Save CGPA
+                </button>
+              </form>
+            )}
           </div>
         )}
       </div>
@@ -278,6 +351,11 @@ function App() {
     )
 
     if (result) {
+      const updated = result.student || result.data || null
+      if (updated && foundStudent?.student_id === editingId) {
+        setFoundStudent(updated)
+        setFoundCgpa(String(Number(updated.cgpa).toFixed(2)))
+      }
       setEditingId(null)
       setForm(emptyStudent)
       setMessage('Student information updated.')
@@ -302,6 +380,7 @@ function App() {
       setMessage('Student deleted successfully.')
       if (foundStudent?.student_id === id) {
         setFoundStudent(null)
+        setFoundCgpa('')
       }
       await loadStudents()
     }
@@ -321,14 +400,20 @@ function App() {
     setBusy(true)
     setMessage('')
 
+    const targetId = studentId.trim()
     const result = await request(
-      `/teacher/students/${encodeURIComponent(studentId.trim())}/cgpa`,
+      `/teacher/students/${encodeURIComponent(targetId)}/cgpa`,
       'PATCH',
       { cgpa: value }
     )
 
     if (result) {
-      setMessage(`CGPA updated successfully for ${studentId}.`)
+      const updated = result.student || result.data || null
+      if (updated && foundStudent?.student_id === targetId) {
+        setFoundStudent(updated)
+        setFoundCgpa(String(Number(updated.cgpa).toFixed(2)))
+      }
+      setMessage(`CGPA updated successfully for ${targetId}.`)
       setCgpa('')
       await loadStudents()
     }
@@ -403,6 +488,7 @@ function App() {
     setStudents([])
     setMyStudent(null)
     setFoundStudent(null)
+    setFoundCgpa('')
     setLookupId('')
     setMessage('You have logged out.')
     setKey('')
