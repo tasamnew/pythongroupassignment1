@@ -273,12 +273,52 @@ function App() {
     }
   }
 
-  // Teacher exports student records
+  // Teacher exports and downloads students_export.txt directly
   async function exportStudents() {
-    const result = await request('/teacher/export', 'POST')
+    setBusy(true)
+    setMessage('')
 
-    if (result) {
-      setMessage(`Export successful! File saved at: ${result.file}`)
+    try {
+      const headers = {}
+      if (token) {
+        headers.Authorization = `Bearer ${token}`
+      }
+
+      const response = await fetch(`${API}/teacher/export/download`, {
+        method: 'GET',
+        headers,
+      })
+
+      if (!response.ok) {
+        const text = await response.text()
+        let result = {}
+        try {
+          result = text ? JSON.parse(text) : {}
+        } catch {
+          result = {}
+        }
+        throw new Error(result.message || result.error || `Export failed (HTTP ${response.status}).`)
+      }
+
+      const disposition = response.headers.get('Content-Disposition') || ''
+      const match = disposition.match(/filename="?([^"]+)"?/i)
+      const filename = match ? match[1] : 'students_export.txt'
+
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+
+      setMessage(`Export successful! Downloaded ${filename}.`)
+    } catch (error) {
+      setMessage(error.message || 'Failed to download export file.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -611,7 +651,9 @@ function App() {
 
               <h3>Export Student Records</h3>
 
-              <button onClick={exportStudents}>Export to TXT File</button>
+              <button onClick={exportStudents} disabled={busy}>
+                {busy ? 'Exporting...' : 'Export to TXT File'}
+              </button>
             </section>
           )}
         </>
