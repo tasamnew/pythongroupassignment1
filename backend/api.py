@@ -198,6 +198,17 @@ def create_api(service, role_keys):
             "data": students,
         })
 
+    @api.get("/registrar/students/<student_id>")
+    @require_roles("registrar", "teacher")
+    def get_registrar_student_by_id(session, student_id):
+        student = service.get_student(student_id)
+        student_data = student.to_dict()
+        return jsonify({
+            "success": True,
+            "student": student_data,
+            "data": student_data,
+        })
+
     @api.post("/registrar/students")
     @require_roles("registrar")
     def create_registrar_student(session):

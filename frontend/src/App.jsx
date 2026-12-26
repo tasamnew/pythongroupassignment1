@@ -30,6 +30,9 @@ function App() {
   const [studentId, setStudentId] = useState('')
   const [password, setPassword] = useState('')
 
+  const [lookupId, setLookupId] = useState('')
+  const [foundStudent, setFoundStudent] = useState(null)
+
   const [form, setForm] = useState(emptyStudent)
   const [editingId, setEditingId] = useState(null)
   const [cgpa, setCgpa] = useState('')
@@ -84,6 +87,8 @@ function App() {
     setRegistrationKey('')
     setStudentId('')
     setPassword('')
+    setLookupId('')
+    setFoundStudent(null)
     setForm(emptyStudent)
     setStudents([])
     setMyStudent(null)
@@ -176,6 +181,70 @@ function App() {
     }
   }
 
+  // Find student by ID (Registrar & Teacher)
+  async function findStudentById(event) {
+    if (event) event.preventDefault()
+    const targetId = lookupId.trim()
+    if (!targetId) {
+      setMessage('Please enter a Student ID.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+
+    const result = await request(`/registrar/students/${encodeURIComponent(targetId)}`)
+
+    if (result) {
+      const student = result.student || result.data || null
+      setFoundStudent(student)
+      setMessage(student ? `Found student ${student.student_id}.` : 'Student not found.')
+    } else {
+      setFoundStudent(null)
+    }
+
+    setBusy(false)
+  }
+
+  function renderFindByIdBar() {
+    return (
+      <div className="find-by-id-bar">
+        <form onSubmit={findStudentById} className="find-by-id-form">
+          <input
+            placeholder="Enter Student ID"
+            value={lookupId}
+            onChange={e => setLookupId(e.target.value)}
+            required
+          />
+          <button type="submit" disabled={busy}>
+            Find by ID
+          </button>
+          {foundStudent && (
+            <button
+              type="button"
+              onClick={() => {
+                setFoundStudent(null)
+                setLookupId('')
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </form>
+
+        {foundStudent && (
+          <div className="student-card">
+            <p><strong>ID:</strong> {foundStudent.student_id}</p>
+            <p><strong>Name:</strong> {foundStudent.full_name || foundStudent.name}</p>
+            <p><strong>Email:</strong> {foundStudent.email}</p>
+            <p><strong>Program:</strong> {foundStudent.program}</p>
+            <p><strong>CGPA:</strong> {Number(foundStudent.cgpa).toFixed(2)}</p>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   // Edit student information
   function startEdit(student) {
     setEditingId(student.student_id)
@@ -231,6 +300,9 @@ function App() {
 
     if (result) {
       setMessage('Student deleted successfully.')
+      if (foundStudent?.student_id === id) {
+        setFoundStudent(null)
+      }
       await loadStudents()
     }
   }
@@ -330,6 +402,8 @@ function App() {
     setLoggedIn(false)
     setStudents([])
     setMyStudent(null)
+    setFoundStudent(null)
+    setLookupId('')
     setMessage('You have logged out.')
     setKey('')
     setPassword('')
@@ -560,6 +634,10 @@ function App() {
 
           {role === 'registrar' && (
             <section>
+              {renderFindByIdBar()}
+
+              <hr />
+
               <h3>{editingId ? 'Edit Student' : 'Register New Student'}</h3>
 
               <form onSubmit={editingId ? updateStudent : createStudent}>
@@ -604,6 +682,10 @@ function App() {
 
           {role === 'teacher' && (
             <section>
+              {renderFindByIdBar()}
+
+              <hr />
+
               <h3>Student Records</h3>
 
               <button onClick={loadStudents}>Load All Students</button>
