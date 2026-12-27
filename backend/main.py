@@ -45,7 +45,9 @@ def create_api():
     database_path = os.getenv("SQLITE_PATH", str(BASE_DIR / "students.db"))
     database = Database(database_path)
     service = StudentService(database)
-    export_path = os.getenv("EXPORT_FILE", str(BASE_DIR / "exports" / "students_export.txt"))
+    export_path = os.getenv(
+        "EXPORT_FILE", str(BASE_DIR / "exports" / "students_export.txt")
+    )
     return StudentAPI(service, load_role_keys(), export_path)
 
 
@@ -54,7 +56,10 @@ class APIRequestHandler(BaseHTTPRequestHandler):
     api = None
 
     def _cors_headers(self):
-        configured = os.getenv("FRONTEND_ORIGIN", "http://127.0.0.1:5173,http://localhost:5173")
+        configured = os.getenv(
+            "FRONTEND_ORIGIN",
+            "http://127.0.0.1:5173,http://localhost:5173",
+        )
         allowed = [item.strip() for item in configured.split(",") if item.strip()]
         origin = self.headers.get("Origin", "")
         if "*" in allowed:
@@ -62,7 +67,10 @@ class APIRequestHandler(BaseHTTPRequestHandler):
         elif origin in allowed:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+        self.send_header(
+            "Access-Control-Allow-Methods",
+            "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+        )
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Max-Age", "600")
 
@@ -76,6 +84,12 @@ class APIRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_HEAD(self):
+        self.send_response(200)
+        self._cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_OPTIONS(self):
         self.send_response(204)
         self._cors_headers()
@@ -87,13 +101,23 @@ class APIRequestHandler(BaseHTTPRequestHandler):
             length_text = self.headers.get("Content-Length", "0")
             length = int(length_text)
             if length < 0 or length > MAX_BODY_BYTES:
-                self._send_json({"success": False, "error": "Request body is too large.", "message": "Request body is too large."}, 413)
+                self._send_json({
+                    "success": False,
+                    "error": "Request body is too large.",
+                    "message": "Request body is too large.",
+                }, 413)
                 return
             body = self.rfile.read(length) if length else b""
-            data, status = self.api.dispatch(self.command, self.path, self.headers, body)
+            data, status = self.api.dispatch(
+                self.command, self.path, self.headers, body
+            )
             self._send_json(data, status)
         except (ValueError, OverflowError):
-            self._send_json({"success": False, "error": "Invalid Content-Length header.", "message": "Invalid Content-Length header."}, 400)
+            self._send_json({
+                "success": False,
+                "error": "Invalid Content-Length header.",
+                "message": "Invalid Content-Length header.",
+            }, 400)
 
     def do_GET(self): self._handle()
     def do_POST(self): self._handle()
@@ -109,7 +133,7 @@ class APIRequestHandler(BaseHTTPRequestHandler):
 def run_server():
     api = create_api()
     handler = type("ConfiguredAPIRequestHandler", (APIRequestHandler,), {"api": api})
-    host = os.getenv("HOST", "127.0.0.1")
+    host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT", "5000"))
     server = ThreadingHTTPServer((host, port), handler)
     print(f"Student Registration API running at http://{host}:{port}")
