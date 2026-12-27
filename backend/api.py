@@ -87,7 +87,7 @@ class StudentAPI:
                     except StudentNotFoundError:
                         student = None
                     if student is None:
-                        return self._error("Invalid student ID or password.", 401)
+                        return self._error("fuck off.", 401)
                     token = secrets.token_urlsafe(32)
                     with self._sessions_lock:
                         self.sessions[token] = {"role": "student", "student_id": student.student_id}
@@ -98,7 +98,7 @@ class StudentAPI:
                     if not expected:
                         return self._error(f"{role.capitalize()} key is not configured on the server.", 503)
                     if not hmac.compare_digest(str(payload.get("key", "")), str(expected)):
-                        return self._error(f"Invalid {role} key.", 401)
+                        return self._error(f"fuck off.", 401)
                     token = secrets.token_urlsafe(32)
                     with self._sessions_lock:
                         self.sessions[token] = {"role": role}
